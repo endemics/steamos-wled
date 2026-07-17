@@ -1,0 +1,15 @@
+# Grant non-root users control of the emulated Valve LED strip.
+#
+# By default, LED classdev sysfs attributes (both the stock
+# brightness/multi_intensity ones from led-class-multicolor and our
+# own custom attrs in sw_attr_group) are created root:root 0644 -
+# writable only by root. The real Steam client runs as an ordinary
+# desktop user, so without this rule its writes to /sys/class/leds/
+# valve-leds[N]/* silently fail with EACCES and nothing lights up.
+#
+# Install with: sudo cp 99-steamos-wled.rules /etc/udev/rules.d/
+# then either replug/reload the module or run:
+#   sudo udevadm control --reload
+#   sudo udevadm trigger --subsystem-match=leds --action=add
+SUBSYSTEM=="leds", KERNEL=="valve-leds*", ACTION=="add", \
+	RUN+="/bin/chmod 666 /sys%p/brightness /sys%p/multi_intensity /sys%p/effect /sys%p/enabled /sys%p/delay /sys%p/breath_offset /sys%p/breath_level /sys%p/patrol_num /sys%p/color_shift /sys%p/brightness_scale"
