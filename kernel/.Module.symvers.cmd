@@ -1,0 +1,1 @@
+savedcmd_Module.symvers :=  /run/host/usr/src/kernels/7.1.3-200.nobara.fc44.x86_64/scripts/mod/modpost -M    -a    -N  -o Module.symvers -n -T modules.order -i /run/host/usr/src/kernels/7.1.3-200.nobara.fc44.x86_64/Module.symvers -e 

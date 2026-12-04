@@ -1,0 +1,74 @@
+user@bazzite:/run/media/user/Ventoy/steamos_led/steamos-wled-main$ sudo ./install.sh
+[sudo] password for user:
+
+======================================
+  LED output configuration
+======================================
+Output mode [wled/usb/both] [wled]: both
+WLED IP address []: 192.168.0.0
+WLED UDP port [21324]:
+USB serial device [/dev/ttyACM0]:
+USB serial baud [115200]:
+USB serial protocol [adalight/json] [adalight]:
+Physical output LED count (1-256) [17]:
+Start Steam automatically when you log in? [Y/n]: y
+make: Entering directory '/var/opt/steamos-wled/kernel'
+make -C /lib/modules/7.3.5-ogc3.1.fc45.x86_64/build M=/var/opt/steamos-wled/kernel modules
+make[1]: Entering directory '/usr/src/kernels/7.3.5-ogc3.1.fc45.x86_64'
+make[2]: Entering directory '/var/opt/steamos-wled/kernel'
+warning: pahole version differs from the one used to build the kernel
+  The kernel was built with: 131
+  You are using:             0
+  CC [M]  steamos_wled.o
+  MODPOST Module.symvers
+  CC [M]  steamos_wled.mod.o
+  CC [M]  .module-common.o
+  LD [M]  steamos_wled.ko
+  BTF [M] steamos_wled.ko
+Skipping BTF generation for steamos_wled.ko due to unavailability of vmlinux
+make[2]: Leaving directory '/var/opt/steamos-wled/kernel'
+make[1]: Leaving directory '/usr/src/kernels/7.3.5-ogc3.1.fc45.x86_64'
+make: Leaving directory '/var/opt/steamos-wled/kernel'
+install: cannot create regular file '/lib/modules/7.3.5-ogc3.1.fc45.x86_64/extra/steamos_wled.ko': Read-only file system
+
+
+
+
+nobara-user@nobara:/run/media/nobara-user/Ventoy/steamos_led/steamos-wled-main$ sudo ./install.sh
+
+======================================
+  LED output configuration
+======================================
+Output mode [wled/usb/both] [wled]: both
+WLED IP address []: 192.168.31.20
+WLED UDP port [21324]:
+USB serial device [/dev/ttyACM0]:
+USB serial baud [115200]:
+USB serial protocol [adalight/json] [adalight]:
+Physical output LED count (1-256) [17]:
+Start Steam automatically when you log in? [Y/n]:
+make: Entering directory '/opt/steamos-wled/kernel'
+make -C /lib/modules/7.1.3-200.nobara.fc44.x86_64/build M=/opt/steamos-wled/kernel modules
+make[1]: Entering directory '/usr/src/kernels/7.1.3-200.nobara.fc44.x86_64'
+make[2]: Entering directory '/opt/steamos-wled/kernel'
+warning: the compiler differs from the one used to build the kernel
+  The kernel was built by: gcc (GCC) 16.1.1 20260515 (Red Hat 16.1.1-2)
+  You are using:           gcc (GCC) 16.2.1 20260819 (Red Hat 16.2.1-2)
+warning: pahole version differs from the one used to build the kernel
+  The kernel was built with: 130
+  You are using:             0
+  CC [M]  steamos_wled.o
+  MODPOST Module.symvers
+  CC [M]  steamos_wled.mod.o
+  CC [M]  .module-common.o
+  LD [M]  steamos_wled.ko
+  BTF [M] steamos_wled.ko
+Skipping BTF generation for steamos_wled.ko due to unavailability of vmlinux
+make[2]: Leaving directory '/opt/steamos-wled/kernel'
+make[1]: Leaving directory '/usr/src/kernels/7.1.3-200.nobara.fc44.x86_64'
+make: Leaving directory '/opt/steamos-wled/kernel'
+Steam will start automatically at login for nobara-user.
+Created symlink '/etc/systemd/system/multi-user.target.wants/steamos-wled.service' → '/etc/systemd/system/steamos-wled.service'.
+Installed steamos-wled.
+  Physical LEDs: 17
+  Output: both

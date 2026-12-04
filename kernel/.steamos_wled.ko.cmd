@@ -1,0 +1,1 @@
+savedcmd_steamos_wled.ko := ld -r -m elf_x86_64 -z noexecstack --no-warn-rwx-segments --build-id=sha1  -T /run/host/usr/src/kernels/7.1.3-200.nobara.fc44.x86_64/scripts/module.lds -o steamos_wled.ko steamos_wled.o steamos_wled.mod.o .module-common.o

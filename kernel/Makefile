@@ -11,25 +11,36 @@
 #
 # Copyright (C) 2026 Gildas Le Nadan
 
-obj-m += steamos_wled.o
-
 KDIR ?= /lib/modules/$(shell uname -r)/build
 PWD  := $(shell pwd)
+BUILD_DIR ?= $(PWD)/.build
 
-all:
-	$(MAKE) -C $(KDIR) M=$(PWD) modules
+all: prepare
+	$(MAKE) -C "$(KDIR)" M="$(BUILD_DIR)" modules
+
+prepare:
+	mkdir -p "$(BUILD_DIR)"
+	cp -f "$(PWD)/Kbuild" "$(BUILD_DIR)/Kbuild"
+	cp -f "$(PWD)/steamos_wled.c" "$(PWD)/steamos_wled.h" "$(BUILD_DIR)/"
 
 clean:
-	$(MAKE) -C $(KDIR) M=$(PWD) clean
+	@set -e; \
+	if [ -d "$(BUILD_DIR)" ]; then \
+		$(MAKE) -C "$(KDIR)" M="$(BUILD_DIR)" clean; \
+		rm -f -- "$(BUILD_DIR)/Kbuild" \
+			"$(BUILD_DIR)/steamos_wled.c" \
+			"$(BUILD_DIR)/steamos_wled.h"; \
+		rmdir "$(BUILD_DIR)" 2>/dev/null || true; \
+	fi
 
 # Convenience targets for local testing.
 # num_leds defaults to 18 (see steamos_wled.c); override with e.g.
 #   make load NUM_LEDS=24
-NUM_LEDS ?= 18
+NUM_LEDS ?= 17
 
 load: all
 	sudo modprobe led-class-multicolor
-	sudo insmod steamos_wled.ko num_leds=$(NUM_LEDS)
+	sudo insmod "$(BUILD_DIR)/steamos_wled.ko" num_leds=$(NUM_LEDS)
 
 unload:
 	sudo rmmod steamos_wled
@@ -45,4 +56,4 @@ udev-install:
 	sudo udevadm control --reload
 	sudo udevadm trigger --subsystem-match=leds --action=add
 
-.PHONY: all clean load unload reload udev-install
+.PHONY: all prepare clean load unload reload udev-install

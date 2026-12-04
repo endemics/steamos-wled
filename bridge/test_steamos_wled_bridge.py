@@ -34,15 +34,19 @@ Run with:
 
 import math
 import unittest
+from unittest import mock
 
 from steamos_wled_bridge import (
     DELAY_MIN,
     DELAY_MAX,
     EFFECT_MANUAL,
     GAMMA,
+    FrameStats,
     apply_gamma,
+    build_outputs,
     dial_response,
     linear_from_delay,
+    remap_rgb,
     BreathRenderer,
     PatrolRenderer,
     RainbowRenderer,
@@ -156,8 +160,25 @@ KERNEL_PROBE_DEFAULTS = {
     "brightness_scale": 255,
 }
 
-NUM_LEDS = 18
+NUM_LEDS = 17
 WHITE = [(255, 255, 255)] * NUM_LEDS
+
+
+class TestRemapRgb(unittest.TestCase):
+    def test_seventeen_leds_preserve_source(self):
+        rgb = [(i, 0, 255 - i) for i in range(17)]
+        self.assertEqual(remap_rgb(rgb, 17), rgb)
+
+    def test_downsample_keeps_requested_count(self):
+        rgb = [(255, 0, 0)] * 17
+        remapped = remap_rgb(rgb, 8)
+        self.assertEqual(len(remapped), 8)
+        self.assertTrue(all(pixel == (255, 0, 0) for pixel in remapped))
+
+    def test_upsample_keeps_requested_count(self):
+        rgb = [(i * 15, 0, 0) for i in range(17)]
+        remapped = remap_rgb(rgb, 34)
+        self.assertEqual(len(remapped), 34)
 
 
 def kernel_default_header(**overrides):
@@ -233,6 +254,135 @@ class TestRainbowRendererFrames(unittest.TestCase):
     def test_brightness_scale_zero_is_honored_as_off(self):
         header = kernel_default_header(brightness_scale=0)
         self.assertFalse(any_frame_visible(self.renderer, header, WHITE))
+
+
+class TestFrameStats(unittest.TestCase):
+    """The bridge logs one summary per interval instead of one line per
+    frame, because Steam paints its download bar by writing every LED a
+    few hundred times per second. These pin down what that summary says,
+    plus the frame-rate edge that distinguishes "Steam is painting" from
+    "a color was set once"."""
+
+    def setUp(self):
+        self.stats = FrameStats(NUM_LEDS)
+
+    def observe_all(self, times, rgb=WHITE, effect="manual", stats=None):
+        stats = stats or self.stats
+        return [report for report in
+                (stats.observe(effect, rgb, t) for t in times)
+                if report is not None]
+
+    def test_no_report_before_interval_elapses(self):
+        self.assertIsNone(self.stats.observe("manual", WHITE, 0.0))
+        self.assertIsNone(self.stats.observe("manual", WHITE, 0.5))
+
+    def test_rate_is_frames_per_second(self):
+        reports = self.observe_all((0.0, 1.0))
+        self.assertEqual(len(reports), 1)
+        self.assertAlmostEqual(reports[0].rate, 2.0)
+
+    def test_lit_and_bar_follow_the_frame(self):
+        rgb = [(255, 0, 0)] * 8 + [(0, 0, 0)] * (NUM_LEDS - 8)
+        reports = self.observe_all((0.0, 1.0), rgb=rgb)
+        self.assertEqual(reports[0].lit, 8)
+        self.assertEqual(
+            reports[0].bar,
+            FrameStats.BAR_FULL * 8 + FrameStats.BAR_EMPTY * (NUM_LEDS - 8))
+
+    def test_bar_endpoints_and_clamping(self):
+        empty = FrameStats.BAR_EMPTY * NUM_LEDS
+        full = FrameStats.BAR_FULL * NUM_LEDS
+        self.assertEqual(self.stats.bar(0), empty)
+        self.assertEqual(self.stats.bar(NUM_LEDS), full)
+        self.assertEqual(self.stats.bar(NUM_LEDS * 10), full)
+        self.assertEqual(self.stats.bar(-3), empty)
+
+    def test_lit_threshold_ignores_almost_black(self):
+        rgb = [(16, 0, 0)] + [(15, 15, 15)] * (NUM_LEDS - 1)
+        self.assertEqual(self.stats.count_lit(rgb), 1)
+
+    def test_high_rate_reports_the_streaming_edge_once(self):
+        low = self.observe_all((0.0, 1.0))
+        self.assertFalse(low[0].streaming)
+        self.assertFalse(low[0].changed)
+
+        high_times = [1.0 + i * 0.01 for i in range(1, 101)]
+        high = self.observe_all(high_times)
+        self.assertEqual(len(high), 1)
+        self.assertTrue(high[0].streaming)
+        self.assertTrue(high[0].changed)
+        self.assertGreaterEqual(high[0].rate, FrameStats.HIGH_RATE)
+
+        settled = self.observe_all((high_times[-1] + 1.0,))
+        self.assertFalse(settled[0].streaming)
+        self.assertTrue(settled[0].changed)
+
+        steady = self.observe_all((high_times[-1] + 2.0,))
+        self.assertFalse(steady[0].changed)
+
+    def test_churn_counts_pixel_changes_within_a_window(self):
+        red = [(255, 0, 0)] * NUM_LEDS
+        green = [(0, 255, 0)] * NUM_LEDS
+        frames = [red] + [green if i % 2 else red for i in range(1, 11)]
+        times = [i * 0.1 for i in range(len(frames))]
+        reports = [report for report in
+                   (self.stats.observe("manual", rgb, t)
+                    for rgb, t in zip(frames, times))
+                   if report is not None]
+        self.assertEqual(len(reports), 1)
+        self.assertEqual(reports[0].churn, len(frames) - 1)
+
+    def test_format_report_has_rate_effect_and_bar(self):
+        report = self.observe_all((0.0, 1.0))[0]
+        line = self.stats.format_report(report)
+        self.assertIn("frames/s", line)
+        self.assertIn("effect=manual", line)
+        self.assertIn(f"lit={NUM_LEDS}/{NUM_LEDS}", line)
+        self.assertIn(FrameStats.BAR_FULL * NUM_LEDS, line)
+        self.assertNotIn("changes=", line)
+
+    def test_format_report_includes_churn_when_not_streaming(self):
+        red = [(255, 0, 0)] * NUM_LEDS
+        green = [(0, 255, 0)] * NUM_LEDS
+        self.stats.observe("manual", red, 0.0)
+        report = self.stats.observe("manual", green, 1.0)
+        line = self.stats.format_report(report)
+        self.assertIn("changes=1", line)
+
+
+class TestBuildOutputs(unittest.TestCase):
+    """output_mode="both" must survive one leg being unusable."""
+
+    def build(self, mode, host="192.0.2.1", baud=115200):
+        with mock.patch("steamos_wled_bridge.log"):
+            outputs = build_outputs(mode, host, 21324,
+                                    "/dev/ttyACM0", baud, "adalight")
+        self.addCleanup(lambda: [out.close() for _, out in outputs])
+        return [name for name, _ in outputs]
+
+    def test_both_builds_when_both_are_configured(self):
+        self.assertEqual(self.build("both"), ["wled", "usb"])
+
+    def test_both_keeps_wled_when_usb_settings_are_invalid(self):
+        self.assertEqual(self.build("both", baud=250000), ["wled"])
+
+    def test_both_keeps_usb_when_wled_host_is_missing(self):
+        self.assertEqual(self.build("both", host=""), ["usb"])
+
+    def test_both_fails_when_neither_leg_is_usable(self):
+        with self.assertRaises(RuntimeError):
+            self.build("both", host="", baud=250000)
+
+    def test_single_path_modes_stay_strict(self):
+        with self.assertRaises(ValueError):
+            self.build("usb", host="", baud=250000)
+        with self.assertRaises(ValueError):
+            self.build("wled", host="")
+
+    def test_unknown_mode_rejected(self):
+        with self.assertRaises(ValueError):
+            build_outputs("wireless", "192.0.2.1", 21324,
+                          "/dev/ttyACM0", 115200, "adalight")
 
 
 if __name__ == "__main__":

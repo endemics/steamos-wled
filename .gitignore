@@ -1,0 +1,12 @@
+/kernel/.build/
+/kernel/.tmp_versions/
+/kernel/*.o
+/kernel/*.ko
+/kernel/*.mod
+/kernel/*.mod.c
+/kernel/*.cmd
+/kernel/.*.o
+/kernel/.*.cmd
+/kernel/.*.d
+/kernel/Module.symvers
+/kernel/modules.order

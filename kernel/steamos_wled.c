@@ -74,7 +74,7 @@
 #define LED_NAME_PREFIX "valve-leds"
 
 #define SW_NUM_COMPONENTS      3
-#define SW_LEDS_DEFAULT        18
+#define SW_LEDS_DEFAULT        17
 #define SW_LEDS_MAX            256
 #define SW_BRIGHTNESS_DEFAULT  255
 #define SW_BRIGHTNESS_MAX      255
